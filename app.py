@@ -3446,13 +3446,6 @@ app.layout = html.Div([
                         html.Div("Speak your symptoms naturally", className='login-feature-item-desc')
                     ])
                 ]),
-                html.Div(className='login-feature-item', children=[
-                    html.Div("🔬", className='login-feature-item-icon'),
-                    html.Div(className='login-feature-item-text', children=[
-                        html.Div("Skin Analysis", className='login-feature-item-title'),
-                        html.Div("AI-powered derma scanning", className='login-feature-item-desc')
-                    ])
-                ]),
             ])
         ]),
         
@@ -3535,10 +3528,6 @@ app.layout = html.Div([
                     html.Div(className='login-footer-item', children=[
                         html.Span("⚡", className='login-footer-item-icon'),
                         html.Span("Fast")
-                    ]),
-                    html.Div(className='login-footer-item', children=[
-                        html.Span("💎", className='login-footer-item-icon'),
-                        html.Span("Free")
                     ]),
                 ]),
                 
@@ -3711,39 +3700,6 @@ app.layout = html.Div([
                     'fontSize': '0.8rem', 'boxShadow': '0 3px 12px rgba(74, 144, 217, 0.3)'
                 }),
                 html.Div(id='voice-status', style={'display': 'none'}),
-                
-                # Image Upload Button
-                dcc.Upload(
-                    id='skin-image-upload',
-                    children=html.Div([
-                        html.Span("📷", style={'fontSize': '1rem', 'marginRight': '5px'}),
-                        html.Span("Image", style={'fontWeight': '600', 'fontSize': '0.8rem'})
-                    ]),
-                    style={
-                        'padding': '10px 16px',
-                        'borderRadius': '10px', 'border': '2px solid #4A90D9',
-                        'background': 'linear-gradient(135deg, #2E5A8F 0%, #4A90D9 100%)',
-                        'cursor': 'pointer', 'textAlign': 'center',
-                        'transition': 'all 0.3s ease', 'color': '#FFFFFF',
-                        'boxShadow': '0 3px 12px rgba(74, 144, 217, 0.3)',
-                        'display': 'inline-flex', 'alignItems': 'center'
-                    },
-                    multiple=False,
-                    accept='image/*'
-                ),
-                html.Div(id='skin-analysis-result', style={'display': 'none'}),
-                
-                # Hinglish Button
-                html.Button([
-                    html.Span("🗣️", style={'fontSize': '0.9rem', 'marginRight': '4px'}),
-                    html.Span("Hinglish")
-                ], id='hinglish-mode-btn', n_clicks=0, style={
-                    'padding': '10px 14px',
-                    'borderRadius': '10px', 'border': '1px solid #2E5A8F',
-                    'background': 'rgba(30, 58, 95, 0.6)',
-                    'cursor': 'pointer', 'fontWeight': '500',
-                    'color': '#4A90D9', 'fontSize': '0.75rem'
-                }),
             ], style={
                 'display': 'flex', 'gap': '8px', 'marginBottom': '12px',
                 'justifyContent': 'center', 'alignItems': 'center'
@@ -3807,19 +3763,6 @@ app.layout = html.Div([
                     'minHeight': '250px',
                     'maxHeight': '450px',
                     'overflowY': 'auto'
-                }),
-                
-                # AI Insights Button
-                html.Button([
-                    html.Span("💡", style={'marginRight': '6px'}),
-                    html.Span("AI Insights")
-                ], id='ai-insights-btn', n_clicks=0, style={
-                    'width': '100%', 'padding': '10px',
-                    'borderRadius': '10px', 'border': '1px solid #2E5A8F',
-                    'background': 'rgba(30, 58, 95, 0.5)',
-                    'cursor': 'pointer', 'fontWeight': '600',
-                    'color': '#4A90D9', 'fontSize': '0.8rem',
-                    'marginTop': '10px'
                 }),
             ], style={
                 'background': 'linear-gradient(135deg, rgba(10, 22, 40, 0.95), rgba(30, 58, 95, 0.9))',
