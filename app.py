@@ -400,9 +400,7 @@ def create_disease_analytics_graph(symptom, tfidf_scores=None):
     
     return fig, stats
 
-# =============================================================================
-# 1. ML BACKEND - Data Loading & Model Training
-# =============================================================================
+# ML Backend
 
 def extract_zip_if_needed(zip_path, extract_to='.'):
     if os.path.exists(zip_path):
@@ -448,7 +446,7 @@ def load_data():
             
         df2 = pd.read_csv(file2, low_memory=False)
 
-    # Enhanced Preprocessing
+    # Preprocessing
     use_cols = [c for c in df1.columns if 'use' in c.lower()]
     side_effect_cols = [c for c in df1.columns if 'sideEffect' in c]
     
@@ -472,7 +470,7 @@ def train_model(df1):
     if df1 is None or df1.empty:
         return None, None
     
-    # Advanced vectorizer with better parameters
+    # TF-IDF vectorizer
     vectorizer = TfidfVectorizer(
         stop_words='english', 
         max_features=15000,           # More features
@@ -486,7 +484,7 @@ def train_model(df1):
     tfidf_matrix = vectorizer.fit_transform(df1['combined_use'].astype(str))
     return vectorizer, tfidf_matrix
 
-# SEMANTIC SEARCH - Sentence Transformers
+# Semantic Search
 semantic_model = None
 medicine_embeddings = None
 
@@ -559,7 +557,7 @@ def semantic_search(query, df1, top_n=50):
         print(f"Semantic search error: {e}")
         return pd.DataFrame()
 
-# Enhanced Symptom Synonyms for smarter matching
+# Symptom Synonyms
 SYMPTOM_SYNONYMS = {
     'headache': 'headache head pain migraine cephalalgia tension headache cluster headache sinus headache',
     'fever': 'fever pyrexia high temperature febrile hyperthermia chills',
@@ -593,8 +591,7 @@ SYMPTOM_SYNONYMS = {
     'fatigue': 'fatigue tiredness weakness energy exhaustion',
 }
 
-# SMART BODY PART + SYMPTOM DETECTION
-# Maps natural language to specific conditions
+# Body Part + Symptom Detection
 SMART_SYMPTOM_MAP = {
     # Head related
     ('head', 'pain'): 'headache migraine cephalalgia head pain tension headache',
@@ -672,7 +669,7 @@ def expand_symptoms(user_input):
     """Expand user input with synonyms for better matching"""
     expanded = user_input.lower()
     
-    # 🆕 MedAd 2.0: Process Hinglish queries first
+    # Process Hinglish queries first
     if MEDAD_V2_AVAILABLE and hinglish_processor is not None:
         hinglish_result = process_hinglish_query(expanded)
         if hinglish_result != expanded:
@@ -692,7 +689,7 @@ def expand_symptoms(user_input):
             expanded = expanded + ' ' + synonyms
     return expanded
 
-# SMART QUERY VALIDATION - Reject non-medical queries
+# Query Validation
 MEDICAL_KEYWORDS = {
     'pain', 'paining', 'ache', 'aching', 'hurt', 'hurting', 'dard',
     'fever', 'cold', 'cough', 'headache', 'stomach', 'nausea', 'vomiting',
@@ -719,7 +716,7 @@ MEDICAL_KEYWORDS = {
     # Hindi/common terms - Enhanced for Hinglish support
     'dard', 'bukhar', 'khansi', 'zukam', 'sir', 'pet', 'kamar', 'ghutna', 'gala',
     'aankh', 'kaan', 'dant', 'tooth', 'dental', 'oral', 'mouth', 'gum', 'tongue',
-    # 🆕 MedAd 2.0: Extended Hinglish medical vocabulary
+    # Extended Hinglish medical vocabulary
     'sar', 'bukhaar', 'khaansi', 'sardi', 'badan', 'chakkar', 'ulti', 'dast',
     'gas', 'kabz', 'sujan', 'khujli', 'jalan', 'thakan', 'kamzori', 'neend',
     'peshab', 'motapa', 'patla', 'seena', 'sans', 'nazar', 'peeth', 'sar dard',
@@ -947,7 +944,7 @@ def is_medical_query(user_input):
             has_medical_keyword = True
             break
     
-    # 🆕 MedAd 2.0: Also check Hinglish-normalized query
+    # Also check Hinglish-normalized query
     if not has_medical_keyword and MEDAD_V2_AVAILABLE and hinglish_processor is not None:
         normalized = process_hinglish_query(query)
         for keyword in MEDICAL_KEYWORDS:
@@ -960,7 +957,7 @@ def is_medical_query(user_input):
     
     return True, None
 
-# --- Initialize Data Globally ---
+# Initialize Data
 print(f"🚀 Initializing {APP_NAME} v{APP_VERSION}...")
 df1, df2 = load_data()
 
@@ -1000,9 +997,7 @@ if MEDAD_V2_AVAILABLE:
 else:
     print("   - MedAd 2.0: ❌ Not installed (run: pip install -r requirements_v2.txt)")
 
-# =============================================================================
-# 2. ML CORE FUNCTIONS - Enhanced Recommendation Engine
-# =============================================================================
+# ML Core Functions
 
 def detect_primary_symptom(user_input):
     """Detect the primary symptom category for filtering"""
@@ -1209,9 +1204,7 @@ def get_ai_recommendation(user_input, is_voice_input=False):
     
     return valid_medicines, None
 
-# =============================================================================
-# 3. DASH APP SETUP WITH FLASK-LOGIN
-# =============================================================================
+# Dash App Setup
 
 # Create Flask server first
 server = Flask(__name__)
@@ -1236,9 +1229,7 @@ def load_user(user_id):
 # Create Dash app with Flask server
 app = dash.Dash(__name__, server=server, suppress_callback_exceptions=True)
 
-# =============================================================================
-# 4. CSS STYLING - Premium Hospital Theme
-# =============================================================================
+# CSS Styling
 
 app.index_string = f'''
 <!DOCTYPE html>
@@ -1293,7 +1284,7 @@ app.index_string = f'''
                 overflow-x: hidden;
             }}
             
-            /* ==================== LOGIN PAGE - MODERN GRADIENT GLASSMORPHISM ==================== */
+            /* Login Page */
             .login-page {{
                 display: flex;
                 min-height: 100vh;
@@ -2282,7 +2273,7 @@ app.index_string = f'''
                 to {{ transform: rotate(360deg); }}
             }}
             
-            /* ==================== EMERGENCY MODE ==================== */
+            /* Emergency Mode */
             .emergency-btn {{
                 background: linear-gradient(135deg, #B71C1C 0%, #E53935 100%);
                 border: 3px solid #FFCDD2;
@@ -2588,14 +2579,14 @@ app.index_string = f'''
                 letter-spacing: 0.5px;
             }}
             
-            /* 🎬 Pulse Animation for Voice Button */
+            /* Pulse Animation */
             @keyframes pulse {{
                 0% {{ transform: scale(1); box-shadow: 0 0 0 0 rgba(124, 58, 237, 0.7); }}
                 50% {{ transform: scale(1.1); box-shadow: 0 0 0 15px rgba(124, 58, 237, 0); }}
                 100% {{ transform: scale(1); box-shadow: 0 0 0 0 rgba(211, 47, 47, 0); }}
             }}
             
-            /* 🌟 Shimmer Effect for Cards */
+            /* Shimmer Effect */
             @keyframes shimmer {{
                 0% {{ background-position: -200% 0; }}
                 100% {{ background-position: 200% 0; }}
@@ -2606,13 +2597,13 @@ app.index_string = f'''
                 animation: shimmer 2s infinite;
             }}
             
-            /* ✨ Sparkle Effect */
+            /* Sparkle Effect */
             @keyframes sparkle {{
                 0%, 100% {{ opacity: 0; transform: scale(0); }}
                 50% {{ opacity: 1; transform: scale(1); }}
             }}
             
-            /* 🌊 Wave Animation for Headers */
+            /* Wave Animation */
             @keyframes wave {{
                 0% {{ transform: rotate(0deg); }}
                 10% {{ transform: rotate(14deg); }}
@@ -2629,7 +2620,7 @@ app.index_string = f'''
                 transform-origin: 70% 70%;
             }}
             
-            /* 📊 Chart Container Animation */
+            /* Chart Animation */
             .js-plotly-plot {{
                 animation: chartReveal 0.8s ease-out;
             }}
@@ -2638,7 +2629,7 @@ app.index_string = f'''
                 to {{ opacity: 1; clip-path: inset(0 0 0 0); }}
             }}
             
-            /* 🔮 Glass Morphism Effect */
+            /* Glass Morphism */
             .glass-effect {{
                 background: rgba(15, 23, 42, 0.6);
                 backdrop-filter: blur(10px);
@@ -2646,7 +2637,7 @@ app.index_string = f'''
                 border: 1px solid rgba(6, 182, 212, 0.3);
             }}
             
-            /* 🌈 Purple Border Animation */
+            /* Rainbow Border Animation */
             @keyframes rainbowBorder {{
                 0% {{ border-color: #06B6D4; }}
                 25% {{ border-color: #3B82F6; }}
@@ -2655,9 +2646,9 @@ app.index_string = f'''
                 100% {{ border-color: #06B6D4; }}
             }}
             
-            /* 🎆 MEGA COOL ANIMATIONS 🎆 */
+            /* Additional Animations */
             
-            /* Floating Animation */
+            /* Floating */
             @keyframes float {{
                 0%, 100% {{ transform: translateY(0px); }}
                 50% {{ transform: translateY(-10px); }}
@@ -3119,7 +3110,7 @@ app.index_string = f'''
                 }}
             }});
             
-            // ==================== USER SESSION ====================
+            // User Session
             var currentUser = null;
             
             function showMainApp(user) {{
@@ -3169,7 +3160,7 @@ app.index_string = f'''
                 }}
             }};
             
-            // ==================== EMERGENCY MODE ====================
+            // Emergency Mode
             var emergencyMap = null;
             var hospitals = [];
             
@@ -3396,13 +3387,11 @@ app.index_string = f'''
 </html>
 '''
 
-# =============================================================================
-# 5. APP LAYOUT - Premium Design with Login Page
-# =============================================================================
+# App Layout
 
 app.layout = html.Div([
     
-    # ==================== LOGIN PAGE ====================
+    # Login Page
     html.Div(id='login-page', className='login-page', children=[
         
         # Background Illustration
@@ -3542,10 +3531,10 @@ app.layout = html.Div([
         dcc.Store(id='store-user-name', storage_type='session'),
     ]),
     
-    # ==================== MAIN APP (Hidden initially) ====================
+    # Main App
     html.Div(id='main-app', style={'display': 'none'}, children=[
     
-        # --- Premium Header with Modern Gradient ---
+        # Header
         html.Div([
             html.Div([
                 # Animated Medical Cross
@@ -3614,7 +3603,7 @@ app.layout = html.Div([
         'boxShadow': '0 8px 35px rgba(30, 58, 95, 0.5)'
     }),
 
-    # --- Main Two-Column Layout: Chat + AI Analytics ---
+    # Main Layout
     html.Div([
         # Left Column - Chat Box
         html.Div([
@@ -3822,7 +3811,7 @@ app.layout = html.Div([
         })
     ], id='3d-viz-container', style={'display': 'none', 'marginBottom': '15px', 'maxWidth': '900px', 'margin': '15px auto', 'padding': '0 20px'}),
 
-    # --- Compact Footer (Non-obstructive) ---
+    # Footer
     html.Footer([
         html.Span("⚕️ ", style={'marginRight': '6px'}),
         html.Span("For educational purposes only. Consult a doctor. Emergency: 102/108", style={'opacity': '0.9'})
@@ -3836,31 +3825,27 @@ app.layout = html.Div([
 
     ]),  # End of main-app div
 
-    # --- Hidden Components ---
+    # Hidden Components
     dcc.Store(id='store-conversation', data=[]),
     dcc.Store(id='store-user', data=None),
-    dcc.Store(id='store-skin-analysis', data=None),  # 🆕 MedAd 2.0
-    dcc.Store(id='store-voice-text', data=None),  # 🆕 MedAd 2.0
-    dcc.Store(id='store-3d-data', data=None),  # 🆕 MedAd 2.0
-    dcc.Interval(id='voice-poll-interval', interval=500, n_intervals=0),  # 🆕 Poll for voice input
+    dcc.Store(id='store-skin-analysis', data=None),
+    dcc.Store(id='store-voice-text', data=None),
+    dcc.Store(id='store-3d-data', data=None),
+    dcc.Interval(id='voice-poll-interval', interval=500, n_intervals=0),
     html.Div(id='dummy-scroll-trigger', style={'display': 'none'}),
     html.Div(id='pharmacy-trigger', style={'display': 'none'}),
     html.Div(id='skip-login-trigger', style={'display': 'none'}),
     html.Div(id='fallback-google-trigger', style={'display': 'none'}),
     html.Div(id='emergency-trigger', style={'display': 'none'}),
-    html.Div(id='voice-trigger', style={'display': 'none'}),  # 🆕 MedAd 2.0
+    html.Div(id='voice-trigger', style={'display': 'none'}),
     html.Button(id='toggle-3d-btn', n_clicks=0, style={'display': 'none'}),  # Hidden placeholder
 
 
 ])
 
-# =============================================================================
-# 6. CALLBACKS
-# =============================================================================
+# Callbacks
 
-# =============================================================================
-# AUTHENTICATION CALLBACKS
-# =============================================================================
+# Authentication
 
 # Toggle between Login and Register forms
 @app.callback(
@@ -4707,9 +4692,7 @@ def update_chat(n_clicks, n_submit, voice_text, *args):
 
     return chat_bubbles, conversation, "", analytics_content
 
-# =============================================================================
-# 🆕 MEDAD 2.0 CALLBACKS - Multimodal Features
-# =============================================================================
+# MedAd 2.0 Multimodal Callbacks
 
 # Skin Image Analysis Callback
 @app.callback(
@@ -5136,9 +5119,7 @@ def toggle_ai_insights(n_clicks):
     return dash.no_update
 
 
-# =============================================================================
-# 7. RUN THE APP
-# =============================================================================
+# Run App
 
 if __name__ == '__main__':
     import os
