@@ -19,16 +19,30 @@ import secrets
     
 load_dotenv()
 
-# =============================================================================
+# ============================================================================
 # USER AUTHENTICATION SETUP
 # =============================================================================
 from models import db, User, init_db, save_message, get_or_create_session
 
-# Sentence Transformers enabled with ClinicalBERT
+# =============================================================================
+# PINECONE VECTOR DATABASE
+# =============================================================================
+try:
+    from pinecone_db import init_pinecone, search_medicines, hybrid_search, PINECONE_AVAILABLE
+    PINECONE_ENABLED = PINECONE_AVAILABLE and os.getenv('PINECONE_API_KEY', '')
+    if PINECONE_ENABLED:
+        print("✅ Pinecone available - Vector database enabled")
+    else:
+        print("⚠️ Pinecone API key not set, using local search only")
+except ImportError:
+    PINECONE_ENABLED = False
+    print("⚠️ Pinecone module not found, using local search only")
+
+# Sentence Transformers enabled with MiniLM-L6-v2
 try:
     from sentence_transformers import SentenceTransformer
     SEMANTIC_AVAILABLE = True
-    print("✅ Sentence Transformers available - ClinicalBERT enabled")
+    print("✅ Sentence Transformers available - MiniLM-L6-v2 enabled")
 except ImportError:
     SEMANTIC_AVAILABLE = False
     print("⚠️ Sentence Transformers not installed, using TF-IDF only")
@@ -521,18 +535,18 @@ semantic_model = None
 medicine_embeddings = None
 
 def load_semantic_model():
-    """Load ClinicalBERT model for medical semantic search"""
+    """Load MiniLM-L6-v2 model for semantic search"""
     global semantic_model
     if not SEMANTIC_AVAILABLE:
         return None
     try:
-        # Using Bio_ClinicalBERT - specialized for medical/clinical text
-        print("🔄 Loading ClinicalBERT model (may take 30-60 seconds first time)...")
-        semantic_model = SentenceTransformer('emilyalsentzer/Bio_ClinicalBERT')
-        print("✅ ClinicalBERT model loaded successfully (medical domain specialized)")
+        # Using all-MiniLM-L6-v2 - fast and efficient for semantic search
+        print("🔄 Loading MiniLM-L6-v2 model...")
+        semantic_model = SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2')
+        print("✅ MiniLM-L6-v2 model loaded successfully (fast semantic search)")
         return semantic_model
     except Exception as e:
-        print(f"⚠️ ClinicalBERT model failed: {e}")
+        print(f"⚠️ MiniLM-L6-v2 model failed: {e}")
         print("   Falling back to TF-IDF search only")
         return None
 
@@ -774,6 +788,187 @@ NON_MEDICAL_PATTERNS = [
     'thirsty', 'sleepy', 'lazy', 'busy', 'free', 'available'
 ]
 
+# Voice input filler words to remove
+VOICE_FILLER_WORDS = {
+    'um', 'uh', 'hmm', 'like', 'you know', 'actually', 'basically', 'literally',
+    'i have', 'i am having', 'i am feeling', 'i feel', 'i got', 'i have got',
+    'there is', 'there are', 'i think', 'maybe', 'kind of', 'sort of',
+    'mujhe', 'mera', 'mere', 'meri', 'hai', 'hain', 'ho', 'ho raha', 'ho rahi',
+    'lag raha', 'lag rahi', 'feel', 'feeling', 'having', 'getting',
+    'please help', 'help me', 'can you', 'could you', 'medicine for', 'tablet for',
+    'give me', 'suggest', 'recommend', 'what is', 'what are', 'tell me',
+    'i need', 'i want', 'looking for', 'search for', 'find me',
+    'ho rha', 'ho rhi', 'raha hai', 'rahi hai', 'bahut', 'thoda', 'zyada',
+    'bohot', 'kaafi', 'bht', 'bhut'
+}
+
+# Hindi/Hinglish to English medical term mapping (COMPREHENSIVE)
+HINDI_TO_ENGLISH_MEDICAL = {
+    # Head related
+    'sar dard': 'headache',
+    'sir dard': 'headache', 
+    'sar me dard': 'headache',
+    'sir me dard': 'headache',
+    'sar dard ho rha': 'headache',
+    'sar dard ho raha': 'headache',
+    'sar dukh raha': 'headache',
+    'sar dukh rha': 'headache',
+    'sirdard': 'headache',
+    'sardard': 'headache',
+    'sar': 'head headache',
+    'sir': 'head headache',
+    
+    # Stomach related
+    'pet dard': 'stomach pain abdominal gastric',
+    'pet me dard': 'stomach pain abdominal gastric',
+    'pet dard ho rha': 'stomach pain abdominal gastric',
+    'pet kharab': 'stomach upset digestive',
+    'pet me jalan': 'acidity heartburn gastric',
+    'acidity': 'acidity heartburn antacid',
+    'gas': 'gas bloating flatulence',
+    'kabz': 'constipation',
+    'qabz': 'constipation',
+    'dast': 'diarrhea loose motion',
+    'loose motion': 'diarrhea loose stool',
+    'ulti': 'vomiting nausea',
+    'ji machlana': 'nausea',
+    
+    # Fever related
+    'bukhar': 'fever',
+    'bukhaar': 'fever',
+    'buhkar': 'fever',
+    'tez bukhar': 'high fever',
+    'halka bukhar': 'mild fever low grade',
+    
+    # Cold/Cough related
+    'khansi': 'cough',
+    'khaansi': 'cough',
+    'sukhi khansi': 'dry cough',
+    'balgam': 'phlegm mucus wet cough',
+    'zukam': 'cold flu',
+    'sardi': 'cold flu',
+    'naak band': 'nasal congestion blocked nose',
+    'naak behna': 'running nose rhinitis',
+    'gala dard': 'sore throat throat pain',
+    'gale me dard': 'sore throat throat pain',
+    'gala kharab': 'sore throat',
+    
+    # Body pain
+    'badan dard': 'body pain muscle ache',
+    'body pain': 'body pain muscle ache',
+    'kamar dard': 'back pain lumbar',
+    'peeth dard': 'back pain',
+    'ghutna dard': 'knee pain joint arthritis',
+    'ghutne me dard': 'knee pain joint arthritis',
+    'jodo me dard': 'joint pain arthritis',
+    'joint pain': 'joint pain arthritis',
+    
+    # Other common
+    'chakkar': 'dizziness vertigo',
+    'chakkar aa raha': 'dizziness vertigo',
+    'kamzori': 'weakness fatigue',
+    'thakan': 'fatigue tiredness',
+    'neend nahi': 'insomnia sleep disorder',
+    'neend nhi': 'insomnia sleep disorder',
+    'nind nahi': 'insomnia sleep disorder',
+    'sujan': 'swelling inflammation',
+    'khujli': 'itching pruritus allergy',
+    'jalan': 'burning sensation',
+    'dant dard': 'toothache dental',
+    'daant dard': 'toothache dental',
+    'aankh dard': 'eye pain ophthalmic',
+    'aankh me dard': 'eye pain ophthalmic',
+    'kaan dard': 'ear pain otic',
+    'kaan me dard': 'ear pain otic',
+    'seena dard': 'chest pain',
+    'chhati dard': 'chest pain',
+    'sans lene me': 'breathing difficulty respiratory',
+    'saans': 'breathing respiratory',
+    'bp': 'blood pressure hypertension',
+    'sugar': 'diabetes blood sugar glucose',
+    'madhumeh': 'diabetes',
+    'allergy': 'allergy allergic antihistamine',
+    'skin pe daane': 'skin rash dermatitis',
+    'daane': 'rash pimples acne',
+    'khoon ki kami': 'anemia iron deficiency',
+    'vitamin ki kami': 'vitamin deficiency supplement',
+    
+    # Common symptom words
+    'dard': 'pain',
+    'dukh': 'pain ache',
+    'taklif': 'problem discomfort',
+    'pareshani': 'problem',
+    'problem': 'problem disorder',
+}
+
+def normalize_hindi_to_english(text):
+    """Convert Hindi/Hinglish medical terms to English for consistent search"""
+    if not text:
+        return ""
+    
+    text = text.lower().strip()
+    
+    # Sort by length (longest first) to match multi-word phrases first
+    for hindi, english in sorted(HINDI_TO_ENGLISH_MEDICAL.items(), key=lambda x: len(x[0]), reverse=True):
+        if hindi in text:
+            text = text.replace(hindi, english)
+    
+    return ' '.join(text.split())  # Clean extra spaces
+
+def preprocess_voice_input(voice_text):
+    """Clean and preprocess voice input for better search results"""
+    if not voice_text:
+        return ""
+    
+    text = voice_text.lower().strip()
+    
+    # First, normalize Hindi terms to English
+    text = normalize_hindi_to_english(text)
+    
+    # Remove common filler phrases
+    for filler in sorted(VOICE_FILLER_WORDS, key=len, reverse=True):
+        text = text.replace(filler, ' ')
+    
+    # Clean up extra spaces
+    text = ' '.join(text.split())
+    
+    # Map common English voice patterns to medical terms
+    voice_to_medical = {
+        'head is paining': 'headache',
+        'head pain': 'headache',
+        'my head hurts': 'headache',
+        'stomach is paining': 'stomach pain gastric',
+        'stomach ache': 'stomach pain gastric abdominal',
+        'cant sleep': 'insomnia sleep disorder',
+        'cannot sleep': 'insomnia sleep disorder',
+        'not able to sleep': 'insomnia sleep disorder',
+        'body pain': 'body ache muscle pain',
+        'full body pain': 'body ache muscle pain fever',
+        'running nose': 'cold flu rhinitis',
+        'blocked nose': 'nasal congestion cold',
+        'high fever': 'fever pyrexia',
+        'mild fever': 'fever low grade',
+        'throwing up': 'vomiting nausea',
+        'loose motion': 'diarrhea loose stool',
+        'loose motions': 'diarrhea loose stool',
+        'gas problem': 'gas bloating flatulence antacid',
+        'acidity problem': 'acidity heartburn acid reflux',
+        'chest pain': 'chest pain cardiac angina',
+        'breathing problem': 'breathing difficulty dyspnea respiratory',
+        'skin rash': 'skin rash dermatitis allergy',
+        'itching': 'itching pruritus allergy antihistamine',
+        'sugar': 'diabetes blood sugar glucose',
+        'bp problem': 'blood pressure hypertension',
+        'high bp': 'high blood pressure hypertension',
+        'low bp': 'low blood pressure hypotension',
+    }
+    
+    for pattern, replacement in voice_to_medical.items():
+        if pattern in text:
+            text = text.replace(pattern, replacement)
+    
+    return text.strip()
+
 def is_medical_query(user_input):
     """Check if query is medical-related"""
     query = user_input.lower().strip()
@@ -830,7 +1025,7 @@ if df1 is not None and df2 is not None:
         load_semantic_model()
         if semantic_model is not None:
             create_medicine_embeddings(df1, sample_size=8000)
-            print("   - Semantic Search: ✅ Enabled (ClinicalBERT)")
+            print("   - Semantic Search: ✅ Enabled (MiniLM-L6-v2)")
         else:
             print("   - Semantic Search: ❌ Failed to load")
     else:
@@ -879,15 +1074,18 @@ def detect_primary_symptom(user_input):
     return None
 
 def get_recommendations(user_input):
-    """Hybrid recommendation: TF-IDF + Semantic Search with smart filtering"""
+    """Hybrid recommendation: TF-IDF + Semantic Search + Pinecone with smart filtering"""
     if not DATA_LOADED:
         return pd.DataFrame()
     
+    # First, normalize Hindi/Hinglish to English for consistent results
+    normalized_input = normalize_hindi_to_english(user_input)
+    
     # Detect primary symptom for filtering
-    filter_keywords = detect_primary_symptom(user_input)
+    filter_keywords = detect_primary_symptom(normalized_input)
     
     # Expand input with synonyms
-    expanded_input = expand_symptoms(user_input)
+    expanded_input = expand_symptoms(normalized_input)
     
     # 1. TF-IDF Search
     user_vec = vectorizer.transform([expanded_input])
@@ -895,9 +1093,25 @@ def get_recommendations(user_input):
     tfidf_indices = cosine_sim.argsort()[-150:][::-1]
     tfidf_scores = {i: cosine_sim[i] for i in tfidf_indices if cosine_sim[i] > 0.02}
     
-    # 2. Semantic Search (if available)
-    semantic_indices = set()
-    if semantic_model is not None and medicine_embeddings is not None:
+    # Get max valid index for df1
+    max_valid_idx = len(df1) - 1
+    
+    # 2. Pinecone Vector Search (if enabled) - replaces local semantic search
+    if PINECONE_ENABLED and semantic_model is not None:
+        try:
+            pinecone_results = search_medicines(expanded_input, semantic_model, top_k=50)
+            for result in pinecone_results:
+                idx = result.get('original_index', -1)
+                # Skip indices that are out of bounds for df1
+                if idx >= 0 and idx <= max_valid_idx and result.get('score', 0) > 0.3:
+                    if idx in tfidf_scores:
+                        tfidf_scores[idx] *= 1.5  # Boost if both agree
+                    else:
+                        tfidf_scores[idx] = result['score'] * 0.8
+        except Exception as e:
+            print(f"Pinecone search fallback: {e}")
+    # 2b. Local Semantic Search fallback (if Pinecone not available)
+    elif semantic_model is not None and medicine_embeddings is not None:
         try:
             query_embedding = semantic_model.encode([expanded_input])
             similarities = cosine_similarity(query_embedding, medicine_embeddings['embeddings']).flatten()
@@ -906,11 +1120,12 @@ def get_recommendations(user_input):
             for idx in top_sem_indices:
                 if similarities[idx] > 0.3:
                     original_idx = medicine_embeddings['indices'][idx]
-                    semantic_indices.add(original_idx)
-                    if original_idx in tfidf_scores:
-                        tfidf_scores[original_idx] *= 1.5
-                    else:
-                        tfidf_scores[original_idx] = similarities[idx] * 0.8
+                    # Skip indices that are out of bounds for df1
+                    if original_idx <= max_valid_idx:
+                        if original_idx in tfidf_scores:
+                            tfidf_scores[original_idx] *= 1.5
+                        else:
+                            tfidf_scores[original_idx] = similarities[idx] * 0.8
         except Exception as e:
             print(f"Semantic search fallback: {e}")
     
@@ -1008,15 +1223,23 @@ def get_medicine_details(candidates_df1, df2):
     
     return unique_medicines
 
-def get_ai_recommendation(user_input):
+def get_ai_recommendation(user_input, is_voice_input=False):
     """Main ML function with smart query validation"""
     if not DATA_LOADED:
         return [], None
     
-    # Smart validation - reject non-medical queries
-    is_valid, error_msg = is_medical_query(user_input)
-    if not is_valid:
-        return [], error_msg
+    # For voice input, preprocess and be more lenient with validation
+    if is_voice_input:
+        user_input = preprocess_voice_input(user_input)
+        print(f"🎙️ Voice input preprocessed: '{user_input}'")
+        # Skip strict validation for voice - user intentionally used voice for medical query
+        if len(user_input) < 2:
+            return [], "Could not understand your voice. Please try again or type your symptoms."
+    else:
+        # Smart validation - reject non-medical queries (for text input only)
+        is_valid, error_msg = is_medical_query(user_input)
+        if not is_valid:
+            return [], error_msg
     
     candidates = get_recommendations(user_input)
     
@@ -4210,11 +4433,13 @@ def update_chat(n_clicks, n_submit, voice_text, *args):
     
     final_text = ""
     display_text = ""
+    is_voice_input = False  # Track if this is a voice query
     
     # Handle voice input
     if trigger_id == 'store-voice-text' and voice_text:
         final_text = voice_text
         display_text = f"🎤 {voice_text}"
+        is_voice_input = True  # Mark as voice input for special processing
     elif trigger_id == 'send-btn' or trigger_id == 'user-input':
         final_text = user_text
         display_text = user_text
@@ -4276,11 +4501,11 @@ def update_chat(n_clicks, n_submit, voice_text, *args):
             except Exception as e:
                 print(f"Error saving AI message: {e}")
     else:
-        recs, error_msg = get_ai_recommendation(final_text)
+        recs, error_msg = get_ai_recommendation(final_text, is_voice_input=is_voice_input)
         
         # Get Gemini AI advice (if API key configured and we have results)
         gemini_advice = None
-        if recs and GEMINI_ENABLED:
+        if recs and AI_INSIGHTS_ENABLED:
             gemini_advice = get_gemini_health_advice(final_text, recs)
         
         if error_msg:
@@ -4958,6 +5183,21 @@ if __name__ == '__main__':
     import os
     port = int(os.environ.get('PORT', 7860))  # HuggingFace uses 7860
     
+    # Detect if running on HuggingFace Spaces
+    IS_HUGGINGFACE = os.environ.get('SPACE_ID') is not None
+    
+    # Initialize Pinecone if available
+    pinecone_status = "Disabled ❌"
+    if PINECONE_ENABLED:
+        try:
+            if init_pinecone():
+                pinecone_status = "Connected ✅"
+            else:
+                pinecone_status = "Failed ❌"
+        except Exception as e:
+            print(f"Pinecone init error: {e}")
+            pinecone_status = "Error ❌"
+    
     print("\n" + "═"*65)
     print(f"   ➕ {APP_NAME} v{APP_VERSION} - {APP_TAGLINE}")
     print("═"*65)
@@ -4965,9 +5205,20 @@ if __name__ == '__main__':
     print(f"   💊 Medicines: {len(df1):,}" if df1 is not None else "   💊 Medicines: 0")
     print(f"   🧠 Symptom Categories: {len(SYMPTOM_SYNONYMS)}")
     print(f"   🔋 Status: {'Active ✅' if DATA_LOADED else 'Inactive ❌'}")
-    print(f"   🤖 Gemini AI: {'Enabled ✅' if GEMINI_ENABLED else 'Disabled ❌'}")
+    print(f"   🤖 AI Insights: {'Enabled ✅' if AI_INSIGHTS_ENABLED else 'Disabled ❌'}")
+    print(f"   🗄️ Pinecone DB: {pinecone_status}")
     print("─"*65)
-    print(f"   🌐 Open: http://127.0.0.1:{port}")
-    print("═"*65 + "\n")
     
-    app.run(debug=False, port=port, host='0.0.0.0')
+    if IS_HUGGINGFACE:
+        print(f"   🌐 Running on HuggingFace Spaces")
+        print("═"*65 + "\n")
+        # HuggingFace: bind to 0.0.0.0, no debug mode
+        app.run(debug=False, port=port, host='0.0.0.0')
+    else:
+        print(f"   🌐 Local:   http://localhost:{port}")
+        print(f"   🌐 Network: http://127.0.0.1:{port}")
+        print("═"*65 + "\n")
+        # Local: open browser automatically
+        import webbrowser
+        webbrowser.open(f"http://localhost:{port}")
+        app.run(debug=True, port=port, host='127.0.0.1')

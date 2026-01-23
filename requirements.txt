@@ -1,5 +1,5 @@
 # Med AD - Hugging Face Deployment Requirements
-# AI-powered with HF Inference API + Skininve Cloud AI + ClinicalBERT
+# AI-powered with HF Inference API + Skininve Cloud AI + MiniLM-L6-v2
 
 dash>=2.14.0
 pandas>=2.0.0
@@ -9,9 +9,12 @@ plotly>=5.18.0
 python-dotenv>=1.0.0
 requests>=2.31.0
 
-# Semantic Search with ClinicalBERT
+# Semantic Search with MiniLM-L6-v2
 sentence-transformers>=2.2.0
 torch>=2.0.0
+
+# Pinecone Vector Database
+pinecone-client>=3.0.0
 
 # User Authentication
 flask-login>=0.6.0
