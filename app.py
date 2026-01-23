@@ -1,3 +1,5 @@
+"""Med AD - AI-Powered Medicine Recommendation System"""
+
 import dash
 from dash import dcc, html, Input, Output, State, dash_table, callback_context
 import pandas as pd
@@ -5,72 +7,52 @@ import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 import difflib
-import zipfile
 import os
 import json
 import base64
 from datetime import datetime
 import plotly.graph_objects as go
 from dotenv import load_dotenv
-import urllib.request
 from flask import Flask, request, redirect, url_for, session
 from flask_login import LoginManager, login_user, logout_user, current_user, login_required
 import secrets
-    
+
 load_dotenv()
 
-# ============================================================================
-# USER AUTHENTICATION SETUP
-# =============================================================================
+# Database & Authentication
 from models import db, User, init_db, save_message, get_or_create_session
 
-# =============================================================================
-# PINECONE VECTOR DATABASE
-# =============================================================================
+# Pinecone Vector Database
 try:
     from pinecone_db import init_pinecone, search_medicines, hybrid_search, PINECONE_AVAILABLE
     PINECONE_ENABLED = PINECONE_AVAILABLE and os.getenv('PINECONE_API_KEY', '')
-    if PINECONE_ENABLED:
-        print("✅ Pinecone available - Vector database enabled")
-    else:
-        print("⚠️ Pinecone API key not set, using local search only")
 except ImportError:
     PINECONE_ENABLED = False
-    print("⚠️ Pinecone module not found, using local search only")
 
-# Sentence Transformers enabled with MiniLM-L6-v2
+# Semantic Search Model
 try:
     from sentence_transformers import SentenceTransformer
     SEMANTIC_AVAILABLE = True
-    print("✅ Sentence Transformers available - MiniLM-L6-v2 enabled")
 except ImportError:
     SEMANTIC_AVAILABLE = False
-    print("⚠️ Sentence Transformers not installed, using TF-IDF only")
 
-# =============================================================================
-# MEDAD 2.0 INTEGRATION - Multimodal AI Upgrade (DISABLED)
-# =============================================================================
-# Disabled to avoid external dependencies
+# MedAd 2.0 (disabled for cloud deployment)
 MEDAD_V2_AVAILABLE = False
-print("⚠️ MedAd 2.0 disabled (not needed for HuggingFace deployment)")
-
-# Initialize MedAd 2.0 (if available)
 medad_v2 = None
 hinglish_processor = None
 
 def init_medad_v2():
-    """Initialize MedAd 2.0 components - DISABLED"""
-    return False  # Disabled for Hugging Face deployment
+    return False
 
 def process_hinglish_query(query):
-    """Process Hinglish query - using local translation"""
     return translate_to_english(query)
 
+# App Configuration
 APP_NAME = "Med AD"
 APP_TAGLINE = "Your AI-Powered Medicine Assistant"
-APP_VERSION = "4.1"  # Hugging Face Inference API + Skininve Cloud AI
+APP_VERSION = "4.1"
 
-# Modern Gradient Theme - Navy Blue
+# Theme Colors
 PRIMARY_CYAN = "#1E3A5F"
 PRIMARY_BLUE = "#0A1628"
 ACCENT_PURPLE = "#3B82F6"
@@ -82,18 +64,19 @@ NAVY_MEDIUM = "#1E3A5F"
 NAVY_LIGHT = "#2E5A8F"
 NAVY_ACCENT = "#4A90D9"
 
-# Hugging Face Inference API (Free tier available)
+# API Configuration (Optional - set in .env file)
+# HF_API_KEY: Hugging Face API key for AI translation & health insights
+# SKININVE_API_KEY: Skininve API key for skin analysis
+# PINECONE_API_KEY: Pinecone API key for vector search
 HF_API_KEY = os.getenv('HF_API_KEY', '')
 HF_API_URL = "https://api-inference.huggingface.co/models/"
-
-# Skininve Cloud AI for skin analysis
 SKININVE_API_KEY = os.getenv('SKININVE_API_KEY', '')
 SKININVE_API_URL = "https://api.skininve.com/v1/analyze"
 
-# Feature flags
-AI_TRANSLATION_ENABLED = True  # Using HF Inference API
-AI_INSIGHTS_ENABLED = True  # Using HF Inference API
-SKIN_ANALYSIS_ENABLED = True  # Using Skininve Cloud AI
+# Feature Flags
+AI_TRANSLATION_ENABLED = bool(HF_API_KEY)
+AI_INSIGHTS_ENABLED = bool(HF_API_KEY)
+SKIN_ANALYSIS_ENABLED = bool(SKININVE_API_KEY)
 
 def translate_to_english(text):
     """Translate Hindi/Regional text to English using Hugging Face Inference API"""
@@ -288,10 +271,7 @@ def calculate_ml_disease_stats(symptom, df=None, tfidf_scores=None):
             scaled_prevalence = min(70, max(5, raw_prevalence * 50))
             base_stats['prevalence'] = round(scaled_prevalence, 1)
             base_stats['medicine_count'] = matching_count
-            
-            print(f"📊 ML Prevalence: {matching_count}/{total_count} medicines = {base_stats['prevalence']}%")
         except Exception as e:
-            print(f"Prevalence calculation error: {e}")
             base_stats['medicine_count'] = 0
     
     if df is not None:
@@ -321,58 +301,29 @@ def calculate_ml_disease_stats(symptom, df=None, tfidf_scores=None):
                     base_stats['severity'] = 'Low'
                 else:
                     base_stats['severity'] = 'Medium'
-                    
-                print(f"🧬 ML Severity: {base_stats['severity']} (H:{high_count}, M:{med_count}, L:{low_count})")
-        except Exception as e:
-            print(f"Severity calculation error: {e}")
+        except Exception:
+            pass
     
     base_stats['ml_calculated'] = True
     
     return base_stats
 
-# Keep backward compatibility alias
 DISEASE_STATS = DISEASE_STATS_FALLBACK
-
-# Global variable to store loaded dataframe for ML calculations
 _ml_dataframe = None
 
 def set_ml_dataframe(df):
     """Set the dataframe for ML-based analytics"""
     global _ml_dataframe
     _ml_dataframe = df
-    print(f"🤖 ML Analytics: Loaded {len(df)} medicines for real-time calculations")
 
 def create_disease_analytics_graph(symptom, tfidf_scores=None):
-    """
-    🤖 Create ML-POWERED interactive Plotly graphs for disease analytics
-    
-    📊 HOW STATS ARE CALCULATED:
-    ============================
-    
-    1️⃣ PREVALENCE: Calculated from medicine database
-       - Counts medicines matching the symptom
-       - More medicines = more common condition
-       - Formula: (matching_meds / total_meds) * 100 * scaling_factor
-    
-    2️⃣ SEVERITY: Analyzed from medicine keywords
-       - Scans medicine compositions for indicators
-       - Antibiotics/steroids = High severity
-       - Vitamins/antacids = Low severity
-    
-    3️⃣ RECOVERY TIME: Uses statistical averages
-       - Can be enhanced with Gemini AI (optional)
-    
-    ✅ Now uses REAL DATA from your 248K+ medicine database!
-    """
+    """Create ML-powered interactive Plotly graphs for disease analytics"""
     global _ml_dataframe
     symptom_lower = symptom.lower()
     
-    # 🤖 Use ML-calculated stats if dataframe is available
     if _ml_dataframe is not None and len(_ml_dataframe) > 0:
         stats = calculate_ml_disease_stats(symptom, _ml_dataframe, tfidf_scores)
-        print(f"🤖 Using ML-calculated stats for: {symptom}")
     else:
-        # Fallback to predefined stats
         matched_disease = None
         for disease in DISEASE_STATS:
             if disease in symptom_lower or symptom_lower in disease:
@@ -384,7 +335,6 @@ def create_disease_analytics_graph(symptom, tfidf_scores=None):
         
         stats = DISEASE_STATS[matched_disease].copy()
         stats['ml_calculated'] = False
-        print(f"⚠️ Using fallback stats (ML dataframe not loaded)")
     
     # Create column bar chart with navy blue theme
     fig = go.Figure()

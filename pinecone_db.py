@@ -1,100 +1,52 @@
-"""
-MedAd Pinecone Vector Database Integration
-===========================================
-Uses Pinecone for scalable vector search of medicine data.
-
-Setup:
-1. Create account at https://www.pinecone.io/
-2. Create an index named 'medad-medicines' with dimension 384 (MiniLM-L6-v2)
-3. Set environment variables:
-   - PINECONE_API_KEY: Your Pinecone API key
-   - PINECONE_ENVIRONMENT: Your Pinecone environment (e.g., 'gcp-starter')
-"""
+\"\"\"MedAd Pinecone Vector Database Integration\"\"\"
 
 import os
-from typing import List, Dict, Optional, Tuple
+from typing import List, Dict, Optional
 import numpy as np
 
-# Pinecone client
 try:
     from pinecone import Pinecone, ServerlessSpec
     PINECONE_AVAILABLE = True
 except ImportError:
     PINECONE_AVAILABLE = False
-    print("⚠️ Pinecone not installed. Run: pip install pinecone-client")
 
-# Configuration
 PINECONE_API_KEY = os.getenv('PINECONE_API_KEY', '')
 PINECONE_INDEX_NAME = os.getenv('PINECONE_INDEX_NAME', 'medad-medicines')
-EMBEDDING_DIMENSION = 384  # MiniLM-L6-v2 dimension
+EMBEDDING_DIMENSION = 384
 
-# Global Pinecone client and index
 pc = None
 index = None
 
 
 def init_pinecone() -> bool:
-    """Initialize Pinecone client and connect to index"""
+    \"\"\"Initialize Pinecone client and connect to index\"\"\"
     global pc, index
     
-    if not PINECONE_AVAILABLE:
-        print("❌ Pinecone library not installed")
-        return False
-    
-    if not PINECONE_API_KEY:
-        print("❌ PINECONE_API_KEY not set in environment variables")
+    if not PINECONE_AVAILABLE or not PINECONE_API_KEY:
         return False
     
     try:
-        # Initialize Pinecone client (new API v3+)
         pc = Pinecone(api_key=PINECONE_API_KEY)
-        
-        # Check if index exists
         existing_indexes = [idx.name for idx in pc.list_indexes()]
         
         if PINECONE_INDEX_NAME not in existing_indexes:
-            print(f"📦 Creating Pinecone index '{PINECONE_INDEX_NAME}'...")
             pc.create_index(
                 name=PINECONE_INDEX_NAME,
                 dimension=EMBEDDING_DIMENSION,
                 metric='cosine',
-                spec=ServerlessSpec(
-                    cloud='aws',
-                    region='us-east-1'
-                )
+                spec=ServerlessSpec(cloud='aws', region='us-east-1')
             )
-            print(f"✅ Created index '{PINECONE_INDEX_NAME}'")
         
-        # Connect to index
         index = pc.Index(PINECONE_INDEX_NAME)
-        stats = index.describe_index_stats()
-        print(f"✅ Connected to Pinecone index '{PINECONE_INDEX_NAME}'")
-        print(f"   📊 Total vectors: {stats.total_vector_count:,}")
         return True
         
-    except Exception as e:
-        print(f"❌ Pinecone initialization failed: {e}")
+    except Exception:
         return False
 
 
 def upsert_medicines(df, model, batch_size: int = 100) -> int:
-    """
-    Upload medicine data to Pinecone with embeddings.
-    
-    Args:
-        df: DataFrame with medicine data
-        model: SentenceTransformer model for creating embeddings
-        batch_size: Number of vectors per batch
-    
-    Returns:
-        Number of vectors uploaded
-    """
-    if index is None:
-        print("❌ Pinecone not initialized")
-        return 0
-    
-    if df is None or df.empty:
-        print("❌ No medicine data to upload")
+    \"\"\"Upload medicine data to Pinecone with embeddings\"\"\"
+    if index is None or df is None or df.empty:
         return 0
     
     try:
