@@ -14,11 +14,7 @@ sentence-transformers>=2.2.0
 torch>=2.0.0
 
 # Pinecone Vector Database
-<<<<<<< HEAD
 pinecone==5.0.0
-=======
-pinecone-client>=3.0.0
->>>>>>> ee1af51 (Deploy Med AD to Hugging Face Spaces)
 
 # User Authentication
 flask-login>=0.6.0
