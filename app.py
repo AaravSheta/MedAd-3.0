@@ -19,6 +19,7 @@ import secrets
 
 load_dotenv()
 
+<<<<<<< HEAD
 # Database & Authentication
 from models import db, User, init_db, save_message, get_or_create_session
 
@@ -33,6 +34,32 @@ except ImportError:
 try:
     from sentence_transformers import SentenceTransformer
     SEMANTIC_AVAILABLE = True
+=======
+# ============================================================================
+# USER AUTHENTICATION SETUP
+# =============================================================================
+from models import db, User, init_db, save_message, get_or_create_session
+
+# =============================================================================
+# PINECONE VECTOR DATABASE
+# =============================================================================
+try:
+    from pinecone_db import init_pinecone, search_medicines, hybrid_search, PINECONE_AVAILABLE
+    PINECONE_ENABLED = PINECONE_AVAILABLE and os.getenv('PINECONE_API_KEY', '')
+    if PINECONE_ENABLED:
+        print("✅ Pinecone available - Vector database enabled")
+    else:
+        print("⚠️ Pinecone API key not set, using local search only")
+except ImportError:
+    PINECONE_ENABLED = False
+    print("⚠️ Pinecone module not found, using local search only")
+
+# Sentence Transformers enabled with MiniLM-L6-v2
+try:
+    from sentence_transformers import SentenceTransformer
+    SEMANTIC_AVAILABLE = True
+    print("✅ Sentence Transformers available - MiniLM-L6-v2 enabled")
+>>>>>>> ee1af51 (Deploy Med AD to Hugging Face Spaces)
 except ImportError:
     SEMANTIC_AVAILABLE = False
 
