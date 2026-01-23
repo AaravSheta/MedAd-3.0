@@ -1,51 +1,19 @@
-<<<<<<< HEAD
 """MedAd Pinecone Vector Database Integration"""
 
 import os
 from typing import List, Dict, Optional
 import numpy as np
 
-=======
-"""
-MedAd Pinecone Vector Database Integration
-===========================================
-Uses Pinecone for scalable vector search of medicine data.
-
-Setup:
-1. Create account at https://www.pinecone.io/
-2. Create an index named 'medad-medicines' with dimension 384 (MiniLM-L6-v2)
-3. Set environment variables:
-   - PINECONE_API_KEY: Your Pinecone API key
-   - PINECONE_ENVIRONMENT: Your Pinecone environment (e.g., 'gcp-starter')
-"""
-
-import os
-from typing import List, Dict, Optional, Tuple
-import numpy as np
-
-# Pinecone client
->>>>>>> ee1af51 (Deploy Med AD to Hugging Face Spaces)
 try:
     from pinecone import Pinecone, ServerlessSpec
     PINECONE_AVAILABLE = True
 except ImportError:
     PINECONE_AVAILABLE = False
-<<<<<<< HEAD
 
 PINECONE_API_KEY = os.getenv('PINECONE_API_KEY', '')
 PINECONE_INDEX_NAME = os.getenv('PINECONE_INDEX_NAME', 'medad-medicines')
 EMBEDDING_DIMENSION = 384
 
-=======
-    print("⚠️ Pinecone not installed. Run: pip install pinecone-client")
-
-# Configuration
-PINECONE_API_KEY = os.getenv('PINECONE_API_KEY', '')
-PINECONE_INDEX_NAME = os.getenv('PINECONE_INDEX_NAME', 'medad-medicines')
-EMBEDDING_DIMENSION = 384  # MiniLM-L6-v2 dimension
-
-# Global Pinecone client and index
->>>>>>> ee1af51 (Deploy Med AD to Hugging Face Spaces)
 pc = None
 index = None
 
@@ -54,7 +22,6 @@ def init_pinecone() -> bool:
     """Initialize Pinecone client and connect to index"""
     global pc, index
     
-<<<<<<< HEAD
     if not PINECONE_AVAILABLE or not PINECONE_API_KEY:
         return False
     
@@ -63,30 +30,10 @@ def init_pinecone() -> bool:
         existing_indexes = [idx.name for idx in pc.list_indexes()]
         
         if PINECONE_INDEX_NAME not in existing_indexes:
-=======
-    if not PINECONE_AVAILABLE:
-        print("❌ Pinecone library not installed")
-        return False
-    
-    if not PINECONE_API_KEY:
-        print("❌ PINECONE_API_KEY not set in environment variables")
-        return False
-    
-    try:
-        # Initialize Pinecone client (new API v3+)
-        pc = Pinecone(api_key=PINECONE_API_KEY)
-        
-        # Check if index exists
-        existing_indexes = [idx.name for idx in pc.list_indexes()]
-        
-        if PINECONE_INDEX_NAME not in existing_indexes:
-            print(f"📦 Creating Pinecone index '{PINECONE_INDEX_NAME}'...")
->>>>>>> ee1af51 (Deploy Med AD to Hugging Face Spaces)
             pc.create_index(
                 name=PINECONE_INDEX_NAME,
                 dimension=EMBEDDING_DIMENSION,
                 metric='cosine',
-<<<<<<< HEAD
                 spec=ServerlessSpec(cloud='aws', region='us-east-1')
             )
         
@@ -94,50 +41,12 @@ def init_pinecone() -> bool:
         return True
         
     except Exception:
-=======
-                spec=ServerlessSpec(
-                    cloud='aws',
-                    region='us-east-1'
-                )
-            )
-            print(f"✅ Created index '{PINECONE_INDEX_NAME}'")
-        
-        # Connect to index
-        index = pc.Index(PINECONE_INDEX_NAME)
-        stats = index.describe_index_stats()
-        print(f"✅ Connected to Pinecone index '{PINECONE_INDEX_NAME}'")
-        print(f"   📊 Total vectors: {stats.total_vector_count:,}")
-        return True
-        
-    except Exception as e:
-        print(f"❌ Pinecone initialization failed: {e}")
->>>>>>> ee1af51 (Deploy Med AD to Hugging Face Spaces)
         return False
 
 
 def upsert_medicines(df, model, batch_size: int = 100) -> int:
-<<<<<<< HEAD
     """Upload medicine data to Pinecone with embeddings"""
     if index is None or df is None or df.empty:
-=======
-    """
-    Upload medicine data to Pinecone with embeddings.
-    
-    Args:
-        df: DataFrame with medicine data
-        model: SentenceTransformer model for creating embeddings
-        batch_size: Number of vectors per batch
-    
-    Returns:
-        Number of vectors uploaded
-    """
-    if index is None:
-        print("❌ Pinecone not initialized")
-        return 0
-    
-    if df is None or df.empty:
-        print("❌ No medicine data to upload")
->>>>>>> ee1af51 (Deploy Med AD to Hugging Face Spaces)
         return 0
     
     try:
@@ -207,20 +116,8 @@ def upsert_medicines(df, model, batch_size: int = 100) -> int:
 
 def search_medicines(query: str, model, top_k: int = 20, 
                      filter_dict: Optional[Dict] = None) -> List[Dict]:
-    """
-    Search for medicines in Pinecone using semantic similarity.
-    
-    Args:
-        query: User's symptom or medicine query
-        model: SentenceTransformer model for creating query embedding
-        top_k: Number of results to return
-        filter_dict: Optional metadata filters
-    
-    Returns:
-        List of matching medicines with scores and metadata
-    """
+    """Search for medicines in Pinecone using semantic similarity"""
     if index is None:
-        print("❌ Pinecone not initialized")
         return []
     
     try:
@@ -289,22 +186,9 @@ def get_index_stats() -> Optional[Dict]:
         return None
 
 
-# Hybrid search combining Pinecone + TF-IDF
 def hybrid_search(query: str, model, tfidf_results: List[int], 
                   df, top_k: int = 15) -> List[Dict]:
-    """
-    Combine Pinecone semantic search with TF-IDF results for best accuracy.
-    
-    Args:
-        query: User's query
-        model: SentenceTransformer model
-        tfidf_results: List of indices from TF-IDF search
-        df: Original DataFrame for fallback
-        top_k: Number of results
-    
-    Returns:
-        Combined and re-ranked results
-    """
+    """Combine Pinecone semantic search with TF-IDF results for best accuracy"""
     # Get Pinecone results
     pinecone_results = search_medicines(query, model, top_k=top_k * 2)
     
@@ -323,11 +207,10 @@ def hybrid_search(query: str, model, tfidf_results: List[int],
     
     # Boost TF-IDF matches
     for rank, idx in enumerate(tfidf_results[:top_k]):
-        tfidf_score = 1.0 - (rank / top_k)  # Higher rank = higher score
+        tfidf_score = 1.0 - (rank / top_k)
         if idx in combined_scores:
             combined_scores[idx]['tfidf_score'] = tfidf_score
         else:
-            # Add TF-IDF result not in Pinecone
             if df is not None and idx < len(df):
                 row = df.iloc[idx]
                 combined_scores[idx] = {
@@ -348,7 +231,6 @@ def hybrid_search(query: str, model, tfidf_results: List[int],
     for idx in combined_scores:
         p_score = combined_scores[idx]['pinecone_score']
         t_score = combined_scores[idx]['tfidf_score']
-        # Weight semantic search higher (0.7) than TF-IDF (0.3)
         combined_scores[idx]['final_score'] = (p_score * 0.7) + (t_score * 0.3)
     
     # Sort by final score
@@ -358,5 +240,4 @@ def hybrid_search(query: str, model, tfidf_results: List[int],
         reverse=True
     )[:top_k]
     
-    # Return formatted results
     return [item[1]['data'] for item in sorted_results]
