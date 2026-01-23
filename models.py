@@ -65,6 +65,13 @@ class User(UserMixin, db.Model):
         
         return conversation
     
+    def clear_chat_history(self):
+        """Clear all chat history for this user"""
+        # Delete all chat sessions (cascades to messages)
+        ChatSession.query.filter(ChatSession.user_id == self.id).delete()
+        db.session.commit()
+        return True
+    
     def __repr__(self):
         return f'<User {self.email}>'
 

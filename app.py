@@ -3618,6 +3618,26 @@ app.layout = html.Div([
     html.Div([
         # Left Column - Chat Box
         html.Div([
+            # Clear Chat History Button
+            html.Div([
+                html.Button([
+                    html.Span("🗑️", style={'marginRight': '6px'}),
+                    html.Span("Clear Chat History")
+                ], id='clear-chat-btn', n_clicks=0, style={
+                    'padding': '8px 16px',
+                    'borderRadius': '20px',
+                    'border': '1px solid rgba(255, 140, 66, 0.5)',
+                    'background': 'linear-gradient(135deg, rgba(255, 107, 53, 0.15) 0%, rgba(255, 140, 66, 0.25) 100%)',
+                    'cursor': 'pointer',
+                    'fontWeight': '600',
+                    'color': '#FF8C42',
+                    'fontSize': '0.75rem',
+                    'transition': 'all 0.3s ease',
+                    'boxShadow': '0 2px 8px rgba(255, 107, 53, 0.2)',
+                    'marginBottom': '10px'
+                }),
+            ], style={'display': 'flex', 'justifyContent': 'flex-start'}),
+            
             # Chat Box with Glass Effect
             html.Div(id='chat-history', className='glass-card', children=[
                 # Welcome Message with AI Avatar
@@ -4032,6 +4052,48 @@ def handle_authentication(login_clicks, register_clicks, skip_clicks, logout_cli
             )
     
     return (dash.no_update,) * 9
+
+
+# Clear Chat History Callback
+@app.callback(
+    [Output('chat-history', 'children', allow_duplicate=True),
+     Output('store-conversation', 'data', allow_duplicate=True)],
+    Input('clear-chat-btn', 'n_clicks'),
+    State('store-user-id', 'data'),
+    prevent_initial_call=True
+)
+def clear_chat_history(n_clicks, user_id):
+    """Clear all chat history for the current user"""
+    if not n_clicks:
+        return dash.no_update, dash.no_update
+    
+    # Clear from database if user is logged in
+    if user_id:
+        user = User.query.get(user_id)
+        if user:
+            user.clear_chat_history()
+    
+    # Return welcome message and empty conversation
+    welcome_bubble = html.Div([
+        html.Div(className='ai-avatar', style={'marginRight': '12px', 'flexShrink': '0'}),
+        html.Div([
+            html.Div(f"Welcome to {APP_NAME}!", style={
+                'fontWeight': '600', 'fontSize': '0.95rem', 
+                'color': '#4A90D9', 'marginBottom': '5px'
+            }),
+            html.Div("Describe your symptoms and I'll help you find medicine.", 
+                     style={'lineHeight': '1.5', 'color': '#2E5A8F', 'fontSize': '0.8rem'})
+        ])
+    ], className='chat-bubble', style={
+        'display': 'flex', 'alignItems': 'flex-start',
+        'background': 'linear-gradient(135deg, rgba(10, 22, 40, 0.95) 0%, rgba(30, 58, 95, 0.95) 100%)',
+        'padding': '14px 16px',
+        'borderRadius': '8px 18px 18px 18px',
+        'marginBottom': '12px',
+        'border': '1px solid rgba(74, 144, 217, 0.3)'
+    })
+    
+    return [welcome_bubble], []
 
 
 # Render chat history from stored conversation (on login or page load)
