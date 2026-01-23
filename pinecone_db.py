@@ -1,4 +1,4 @@
-\"\"\"MedAd Pinecone Vector Database Integration\"\"\"
+"""MedAd Pinecone Vector Database Integration"""
 
 import os
 from typing import List, Dict, Optional
@@ -19,7 +19,7 @@ index = None
 
 
 def init_pinecone() -> bool:
-    \"\"\"Initialize Pinecone client and connect to index\"\"\"
+    """Initialize Pinecone client and connect to index"""
     global pc, index
     
     if not PINECONE_AVAILABLE or not PINECONE_API_KEY:
@@ -45,7 +45,7 @@ def init_pinecone() -> bool:
 
 
 def upsert_medicines(df, model, batch_size: int = 100) -> int:
-    \"\"\"Upload medicine data to Pinecone with embeddings\"\"\"
+    """Upload medicine data to Pinecone with embeddings"""
     if index is None or df is None or df.empty:
         return 0
     
