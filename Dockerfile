@@ -5,8 +5,10 @@ WORKDIR /app
 # Copy requirements first for better caching
 COPY requirements.txt .
 
-# Install dependencies - ensure clean pinecone install
-RUN pip uninstall -y pinecone-client 2>/dev/null || true && \
+# Install dependencies - force remove old pinecone-client and install new pinecone
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip uninstall -y pinecone-client pinecone 2>/dev/null || true && \
+    pip install --no-cache-dir pinecone==5.0.0 && \
     pip install --no-cache-dir -r requirements.txt
 
 # Copy application files
