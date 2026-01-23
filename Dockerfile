@@ -5,11 +5,12 @@ WORKDIR /app
 # Copy requirements first for better caching
 COPY requirements.txt .
 
-# Install dependencies - force remove old pinecone-client and install new pinecone
+# Install dependencies - completely remove any pinecone packages first, then install fresh
 RUN pip install --no-cache-dir --upgrade pip && \
-    pip uninstall -y pinecone-client pinecone 2>/dev/null || true && \
-    pip install --no-cache-dir pinecone==5.0.0 && \
-    pip install --no-cache-dir -r requirements.txt
+    pip uninstall -y pinecone-client pinecone pinecone-plugin-inference 2>/dev/null || true && \
+    pip cache purge 2>/dev/null || true && \
+    pip install --no-cache-dir -r requirements.txt && \
+    pip uninstall -y pinecone-client 2>/dev/null || true
 
 # Copy application files
 COPY . .
