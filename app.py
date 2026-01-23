@@ -64,23 +64,28 @@ NAVY_MEDIUM = "#1E3A5F"
 NAVY_LIGHT = "#2E5A8F"
 NAVY_ACCENT = "#4A90D9"
 
-# API Configuration (Optional - set in .env file)
-# HF_API_KEY: Hugging Face API key for AI translation & health insights
-# SKININVE_API_KEY: Skininve API key for skin analysis
-# PINECONE_API_KEY: Pinecone API key for vector search
+# API Configuration (Optional - set in .env file or HuggingFace Secrets)
 HF_API_KEY = os.getenv('HF_API_KEY', '')
 HF_API_URL = "https://api-inference.huggingface.co/models/"
 SKININVE_API_KEY = os.getenv('SKININVE_API_KEY', '')
 SKININVE_API_URL = "https://api.skininve.com/v1/analyze"
 
-# Feature Flags
-AI_TRANSLATION_ENABLED = bool(HF_API_KEY)
-AI_INSIGHTS_ENABLED = bool(HF_API_KEY)
-SKIN_ANALYSIS_ENABLED = bool(SKININVE_API_KEY)
+# Feature Flags - check at runtime since secrets may load later
+def is_ai_enabled():
+    return bool(os.getenv('HF_API_KEY', ''))
+
+def is_skin_analysis_enabled():
+    return bool(os.getenv('SKININVE_API_KEY', ''))
+
+# Initial values (will be checked dynamically in functions)
+AI_TRANSLATION_ENABLED = True  # Always try, will fallback if no key
+AI_INSIGHTS_ENABLED = True     # Always try, will fallback if no key
+SKIN_ANALYSIS_ENABLED = True   # Always try, will fallback if no key
 
 def translate_to_english(text):
     """Translate Hindi/Regional text to English using Hugging Face Inference API"""
-    if not AI_TRANSLATION_ENABLED or not HF_API_KEY:
+    hf_key = os.getenv('HF_API_KEY', '')
+    if not hf_key:
         return text
     
     # Check if text is already in English (basic check)
@@ -94,7 +99,7 @@ def translate_to_english(text):
         model = "facebook/nllb-200-distilled-600M"
         api_url = f"{HF_API_URL}{model}"
         
-        headers = {"Authorization": f"Bearer {HF_API_KEY}"}
+        headers = {"Authorization": f"Bearer {hf_key}"}
         
         # Translate Hindi to English
         payload = {
@@ -122,7 +127,8 @@ def translate_to_english(text):
 
 def get_gemini_health_advice(symptom, medicines):
     """Get AI health advice using Hugging Face Inference API"""
-    if not AI_INSIGHTS_ENABLED or not HF_API_KEY:
+    hf_key = os.getenv('HF_API_KEY', '')
+    if not hf_key:
         return None
     
     try:
@@ -145,7 +151,7 @@ Keep response under 150 words. Be professional and caring."""
         model = "microsoft/Phi-3-mini-4k-instruct"
         api_url = f"{HF_API_URL}{model}"
         
-        headers = {"Authorization": f"Bearer {HF_API_KEY}"}
+        headers = {"Authorization": f"Bearer {hf_key}"}
         payload = {
             "inputs": prompt,
             "parameters": {
